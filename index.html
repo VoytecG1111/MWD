@@ -7,13 +7,11 @@
 
   <!-- =====================================================================
        1. GOOGLE CONSENT MODE V2 — DOMYŚLNA BLOKADA PRZED SKRYPTAMI GOOGLE
-       Musi wykonać się ZANIM załaduje się skrypt Google AdSense / Analytics.
        ===================================================================== -->
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag() { dataLayer.push(arguments); }
 
-    // Domyślny stan dla EOG/UE: wszystkie zgody wyłączone do czasu decyzji użytkownika
     gtag('consent', 'default', {
       'ad_storage': 'denied',
       'ad_user_data': 'denied',
@@ -22,7 +20,6 @@
       'wait_for_update': 500
     });
 
-    // Natychmiastowe odtworzenie zapisanej wcześniej decyzji (przed ładowaniem reklam)
     try {
       const zapisanaZgoda = localStorage.getItem('rodo_consent_v2');
       if (zapisanaZgoda) {
@@ -34,15 +31,13 @@
           'analytics_storage': parsed.analytics ? 'granted' : 'denied'
         });
       }
-    } catch (e) {
-      // Ignoruj błędy localStorage w trybie lokalnym file:// lub restrykcyjnym iframe
-    }
+    } catch (e) {}
   </script>
 
-
+  <!-- Skrypt Google AdSense (odkomentuj dopiero po zatwierdzeniu domeny w panelu AdSense)
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7767862326092246"
        crossorigin="anonymous"></script>
-
+  -->
 
   <style>
     :root {
@@ -82,35 +77,98 @@
       color: #94a3b8;
     }
 
-* { box-sizing: border-box; }
-
-.ad-slot {
-  background: #f8fafc;
-  border: 1px dashed #94a3b8;
-  border-radius: 8px;
-  text-align: center;
-  color: #64748b;
-  font-size: 0.78rem;
-  overflow: hidden;
-}
-.ad-top {
-  display: block;
-  width: 100%;
-  max-width: 1360px;
-  margin: 14px auto 0;
-  min-height: 90px;
-  padding: 8px;
-}
+    /* Kontenery reklamowe */
+    .ad-slot {
+      display: block;
+      width: 100%;
+      overflow: hidden;
+    }
+    .ad-top {
+      max-width: 1360px;
+      margin: 14px auto 0;
+      padding: 0 14px;
+    }
     .ad-sidebar {
-      min-height: 250px;
       margin-top: 12px;
-      padding: 8px;
     }
     .ad-bottom {
       max-width: 1360px;
       margin: 0 auto 18px;
-      min-height: 90px;
-      padding: 8px;
+      padding: 0 14px;
+    }
+
+    /* Wbudowane banery reklamowe HTML/CSS */
+    .custom-ad {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      width: 100%;
+      padding: 14px 20px;
+      border-radius: 10px;
+      text-decoration: none;
+      color: #ffffff;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .custom-ad:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+    }
+    .custom-ad-badge {
+      position: absolute;
+      top: 5px;
+      right: 8px;
+      background: rgba(0, 0, 0, 0.35);
+      color: #e2e8f0;
+      font-size: 0.65rem;
+      padding: 1px 6px;
+      border-radius: 3px;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+    .custom-ad-top {
+      background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%);
+      min-height: 84px;
+    }
+    .custom-ad-sidebar {
+      background: linear-gradient(160deg, #064e3b 0%, #059669 100%);
+      flex-direction: column;
+      justify-content: center;
+      text-align: center;
+      min-height: 250px;
+      padding: 22px 16px;
+    }
+    .custom-ad-bottom {
+      background: linear-gradient(135deg, #311042 0%, #7c3aed 100%);
+      min-height: 84px;
+    }
+    .custom-ad-title {
+      font-weight: 700;
+      font-size: 1rem;
+      margin-bottom: 2px;
+    }
+    .custom-ad-desc {
+      font-size: 0.82rem;
+      color: #e2e8f0;
+    }
+    .custom-ad-cta {
+      background: #facc15;
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 0.82rem;
+      padding: 8px 14px;
+      border-radius: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    @media (max-width: 640px) {
+      .custom-ad-top,
+      .custom-ad-bottom {
+        flex-direction: column;
+        align-items: flex-start;
+      }
     }
 
     .container {
@@ -333,7 +391,6 @@
       border: 1px solid transparent;
       min-width: 145px;
     }
-    /* Równorzędny kontrast przycisków Akceptuj i Odrzuć (zgodnie z wytycznymi UODO) */
     .btn-cookie-reject,
     .btn-cookie-accept {
       background: #0f172a;
@@ -366,15 +423,16 @@
   <span>Symulator ekonomii jazdy i ryzyka mandatów (Polski Taryfikator)</span>
 </header>
 
-<!-- REKLAMA GÓRNA (BANER 728x90 / RESPONSYWNY) -->
+<!-- REKLAMA GÓRNA (BANER 728x90) -->
 <div class="ad-slot ad-top">
-  <ins class="adsbygoogle"
-       style="display:block"
-       data-ad-client="ca-pub-7767862326092246"
-       data-ad-slot="6593063460"
-       data-ad-format="auto"
-       data-full-width-responsive="true"></ins>
-  <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+  <a href="#reklama-nawigacja" onclick="event.preventDefault();" class="custom-ad custom-ad-top">
+    <span class="custom-ad-badge">Reklama</span>
+    <div style="text-align:left;">
+      <div class="custom-ad-title">Ostrzeganie o kontrolach i fotoradarach na żywo</div>
+      <div class="custom-ad-desc">Zmniejsz ryzyko mandatu na trasie nawet o 70%. Dołącz do 2 mln kierowców w Polsce.</div>
+    </div>
+    <span class="custom-ad-cta">Pobierz za darmo →</span>
+  </a>
 </div>
 
 <div class="container">
@@ -429,14 +487,13 @@
 
     <!-- REKLAMA BOCZNA (300x250) -->
     <div class="ad-slot ad-sidebar">
-      <span>Miejsce na reklamę boczną (300x250 AdSense)</span>
-      <!--
-      <ins class="adsbygoogle"
-           style="display:inline-block;width:300px;height:250px"
-           data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"
-           data-ad-slot="2222222222"></ins>
-      <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
-      -->
+      <a href="#reklama-paliwo" onclick="event.preventDefault();" class="custom-ad custom-ad-sidebar">
+        <span class="custom-ad-badge">Reklama</span>
+        <div style="font-size:2rem;line-height:1;">⛽</div>
+        <div class="custom-ad-title">Taniej o 35 gr/l na każdej stacji</div>
+        <div class="custom-ad-desc">Karta paliwowa bez abonamentu dla kierowców i małych firm. Rozliczaj tankowania jedną fakturą.</div>
+        <span class="custom-ad-cta" style="margin-top:6px;">Zamów kartę →</span>
+      </a>
     </div>
   </aside>
 
@@ -490,22 +547,20 @@
   </main>
 </div>
 
-<!-- REKLAMA DOLNA -->
+<!-- REKLAMA DOLNA (BANER 728x90) -->
 <div class="ad-slot ad-bottom">
-  <span>Miejsce na reklamę dolną (Responsive AdSense)</span>
-  <!--
-  <ins class="adsbygoogle"
-       style="display:block;width:100%"
-       data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"
-       data-ad-slot="3333333333"
-       data-ad-format="auto"
-       data-full-width-responsive="true"></ins>
-  <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
-  -->
+  <a href="#reklama-oc" onclick="event.preventDefault();" class="custom-ad custom-ad-bottom">
+    <span class="custom-ad-badge">Reklama</span>
+    <div style="text-align:left;">
+      <div class="custom-ad-title">Masz czyste konto bez punktów karnych? Odbierz zniżkę na OC/AC</div>
+      <div class="custom-ad-desc">Porównaj oferty 18 ubezpieczycieli w 60 sekund i zaoszczędź średnio 420 zł rocznie.</div>
+    </div>
+    <span class="custom-ad-cta">Oblicz składkę →</span>
+  </a>
 </div>
 
 <footer>
-  Narzędzie ma charakter edukacyjno-symulacyjny. Strona wykorzystuje pliki cookie oraz pamięć lokalną przeglądarki do obsługi reklam (Google AdSense) i zapamiętania Twojego wyboru prywatności.
+  Narzędzie ma charakter edukacyjno-symulacyjny. Strona wykorzystuje pliki cookie oraz pamięć lokalną przeglądarki do obsługi reklam i zapamiętania Twojego wyboru prywatności.
   <button type="button" class="footer-link" id="btn_open_cookie_settings">Zarządzaj ustawieniami plików cookies</button>
 </footer>
 
@@ -516,7 +571,7 @@
   <div class="cookie-modal">
     <h3 id="cookie_title">Szanujemy Twoją prywatność (Ustawienia plików cookies i RODO)</h3>
     <p>
-      Używamy plików cookie oraz podobnych technologii (Google Consent Mode v2), aby wyświetlać dopasowane lub podstawowe reklamy Google AdSense oraz analizować ruch na stronie. Możesz zaakceptować wszystkie pliki cookie, odrzucić opcjonalne lub dostosować swoje preferencje. Zgodę możesz wycofać w dowolnym momencie w stopce strony.
+      Używamy plików cookie oraz podobnych technologii (Google Consent Mode v2), aby wyświetlać dopasowane lub podstawowe reklamy oraz analizować ruch na stronie. Możesz zaakceptować wszystkie pliki cookie, odrzucić opcjonalne lub dostosować swoje preferencje. Zgodę możesz wycofać w dowolnym momencie w stopce strony.
     </p>
 
     <div class="cookie-details" id="cookie_prefs_panel">
@@ -530,7 +585,7 @@
       <div class="cookie-option">
         <div>
           <strong>Reklamowe i personalizacja (ad_storage, ad_user_data, ad_personalization)</strong>
-          <small>Pozwalają Google AdSense wyświetlać spersonalizowane reklamy i mierzyć ich skuteczność.</small>
+          <small>Pozwalają sieciom reklamowym wyświetlać spersonalizowane reklamy i mierzyć ich skuteczność.</small>
         </div>
         <input type="checkbox" id="chk_cookie_ads" />
       </div>
@@ -574,9 +629,7 @@ function zastosujIZapiszZgode(adsGranted, analyticsGranted) {
         timestamp: new Date().toISOString()
       })
     );
-  } catch (e) {
-    // Brak dostępu do localStorage
-  }
+  } catch (e) {}
 
   document.getElementById("cookie_banner").classList.remove("visible");
 }
