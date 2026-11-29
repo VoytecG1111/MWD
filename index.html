@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kalkulator Opłacalności Prędkości — Algorytm Genetyczny &amp; Monte Carlo</title>
+
+  <!-- =====================================================================
+       1. GOOGLE CONSENT MODE V2 — DOMYŚLNA BLOKADA PRZED SKRYPTAMI GOOGLE
+       Musi wykonać się ZANIM załaduje się skrypt Google AdSense / Analytics.
+       ===================================================================== -->
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+
+    // Domyślny stan dla EOG/UE: wszystkie zgody wyłączone do czasu decyzji użytkownika
+    gtag('consent', 'default', {
+      'ad_storage': 'denied',
+      'ad_user_data': 'denied',
+      'ad_personalization': 'denied',
+      'analytics_storage': 'denied',
+      'wait_for_update': 500
+    });
+
+    // Natychmiastowe odtworzenie zapisanej wcześniej decyzji (przed ładowaniem reklam)
+    try {
+      const zapisanaZgoda = localStorage.getItem('rodo_consent_v2');
+      if (zapisanaZgoda) {
+        const parsed = JSON.parse(zapisanaZgoda);
+        gtag('consent', 'update', {
+          'ad_storage': parsed.ads ? 'granted' : 'denied',
+          'ad_user_data': parsed.ads ? 'granted' : 'denied',
+          'ad_personalization': parsed.ads ? 'granted' : 'denied',
+          'analytics_storage': parsed.analytics ? 'granted' : 'denied'
+        });
+      }
+    } catch (e) {
+      // Ignoruj błędy localStorage w trybie lokalnym file:// lub restrykcyjnym iframe
+    }
+  </script>
+
+  <!-- =====================================================================
+       2. KOD GOOGLE ADSENSE (odkomentuj i wklej swój identyfikator wydawcy)
+       =====================================================================
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX"
+       crossorigin="anonymous"></script>
+  -->
+
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --accent-bg: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+    header span {
+      font-size: 0.85rem;
+      color: #94a3b8;
+    }
+
+    /* Kontenery reklamowe */
+    .ad-slot {
+      background: #f8fafc;
+      border: 1px dashed #94a3b8;
+      border-radius: 8px;
+      text-align: center;
+      color: #64748b;
+      font-size: 0.78rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .ad-top {
+      max-width: 1360px;
+      margin: 14px auto 0;
+      min-height: 90px;
+      padding: 8px;
+    }
+    .ad-sidebar {
+      min-height: 250px;
+      margin-top: 12px;
+      padding: 8px;
+    }
+    .ad-bottom {
+      max-width: 1360px;
+      margin: 0 auto 18px;
+      min-height: 90px;
+      padding: 8px;
+    }
+
+    .container {
+      max-width: 1360px;
+      margin: 14px auto;
+      padding: 0 14px;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 980px) {
+      .container { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 0.96rem;
+      color: #1e293b;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 6px;
+    }
+
+    .slider-group { margin-bottom: 9px; }
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      margin-bottom: 2px;
+    }
+    .slider-header strong { color: #0f172a; }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      margin-top: 6px;
+    }
+    .sum-km {
+      text-align: right;
+      font-weight: 700;
+      font-size: 0.88rem;
+      color: var(--primary);
+      margin-top: 6px;
+    }
+
+    .btn-full {
+      width: 100%;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      margin-bottom: 8px;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled { background: #94a3b8; cursor: not-allowed; }
+    .btn-secondary {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .btn-secondary:hover { background: #cbd5e1; }
+    .btn-secondary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .status {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .single-trip-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+      min-height: 105px;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    th, td {
+      padding: 7px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: right;
+    }
+    th {
+      background: #f8fafc;
+      font-weight: 600;
+      color: #334155;
+    }
+    th:first-child, td:first-child { text-align: left; }
+    tr.summary-row {
+      background: var(--accent-bg);
+      font-weight: 700;
+    }
+
+    canvas {
+      width: 100%;
+      height: 260px;
+      display: block;
+    }
+
+    footer {
+      max-width: 1360px;
+      margin: 0 auto 28px;
+      padding: 0 14px;
+      font-size: 0.78rem;
+      color: #64748b;
+      text-align: center;
+    }
+    .footer-link {
+      background: none;
+      border: none;
+      color: var(--primary);
+      text-decoration: underline;
+      cursor: pointer;
+      font-size: 0.78rem;
+      padding: 0 4px;
+    }
+
+    /* =====================================================================
+       BANER ZGODY COOKIE (RODO / GOOGLE CONSENT MODE V2)
+       ===================================================================== */
+    .cookie-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px;
+      z-index: 9999;
+    }
+    .cookie-overlay.visible {
+      display: flex;
+    }
+    .cookie-modal {
+      background: #ffffff;
+      color: #0f172a;
+      max-width: 820px;
+      width: 100%;
+      border-radius: 12px;
+      padding: 20px 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+      border: 1px solid #cbd5e1;
+    }
+    .cookie-modal h3 {
+      margin: 0 0 8px;
+      font-size: 1.05rem;
+    }
+    .cookie-modal p {
+      margin: 0 0 12px;
+      font-size: 0.85rem;
+      color: #334155;
+    }
+    .cookie-details {
+      display: none;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 14px;
+      font-size: 0.83rem;
+    }
+    .cookie-details.open {
+      display: block;
+    }
+    .cookie-option {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 6px 0;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .cookie-option:last-child {
+      border-bottom: none;
+    }
+    .cookie-option small {
+      display: block;
+      color: #64748b;
+      font-size: 0.77rem;
+    }
+    .cookie-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+    .btn-cookie {
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      min-width: 145px;
+    }
+    /* Równorzędny kontrast przycisków Akceptuj i Odrzuć (zgodnie z wytycznymi UODO) */
+    .btn-cookie-reject,
+    .btn-cookie-accept {
+      background: #0f172a;
+      color: #ffffff;
+    }
+    .btn-cookie-reject:hover,
+    .btn-cookie-accept:hover {
+      background: #1e293b;
+    }
+    .btn-cookie-prefs {
+      background: #f1f5f9;
+      color: #0f172a;
+      border-color: #cbd5e1;
+      margin-right: auto;
+    }
+    .btn-cookie-prefs:hover {
+      background: #e2e8f0;
+    }
+    @media (max-width: 600px) {
+      .cookie-actions { flex-direction: column; }
+      .btn-cookie { width: 100%; }
+      .btn-cookie-prefs { margin-right: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Optymalizacja Prędkości Trasy — Algorytm Genetyczny &amp; Monte Carlo</h1>
+  <span>Symulator ekonomii jazdy i ryzyka mandatów (Polski Taryfikator)</span>
+</header>
+
+<!-- REKLAMA GÓRNA (BANER 728x90 / RESPONSYWNY) -->
+<div class="ad-slot ad-top">
+  <span>Miejsce na reklamę górną (728x90 / Responsive AdSense)</span>
+  <!--
+  <ins class="adsbygoogle"
+       style="display:block;width:100%"
+       data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"
+       data-ad-slot="1111111111"
+       data-ad-format="auto"
+       data-full-width-responsive="true"></ins>
+  <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+  -->
+</div>
+
+<div class="container">
+  <!-- LEWY PANEL -->
+  <aside>
+    <div class="card">
+      <h2>Parametry ekonomiczne i prawne</h2>
+      <div class="slider-group">
+        <div class="slider-header"><span>Stawka czasu kierowcy:</span><strong id="lbl_koszt_h">120 zł/h</strong></div>
+        <input type="range" id="in_koszt_h" min="20" max="500" step="10" value="120" />
+      </div>
+      <div class="slider-group">
+        <div class="slider-header"><span>Cena paliwa:</span><strong id="lbl_cena_paliwa">6.50 zł/l</strong></div>
+        <input type="range" id="in_cena_paliwa" min="4.0" max="10.0" step="0.1" value="6.5" />
+      </div>
+      <div class="slider-group">
+        <div class="slider-header"><span>Limit punktów karnych:</span><strong id="lbl_max_punkty">24 pkt</strong></div>
+        <input type="range" id="in_max_punkty" min="6" max="30" step="1" value="24" />
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Parametry algorytmu genetycznego</h2>
+      <div class="slider-group">
+        <div class="slider-header"><span>Rozmiar populacji:</span><strong id="lbl_populacja">60 os.</strong></div>
+        <input type="range" id="in_populacja" min="20" max="150" step="10" value="60" />
+      </div>
+      <div class="slider-group">
+        <div class="slider-header"><span>Liczba pokoleń:</span><strong id="lbl_pokolenia">90 pok.</strong></div>
+        <input type="range" id="in_pokolenia" min="20" max="250" step="10" value="90" />
+      </div>
+      <label class="checkbox-row">
+        <input type="checkbox" id="in_staly_seed" checked />
+        <span>Powtarzalne losowanie (stały seed = 42)</span>
+      </label>
+    </div>
+
+    <div class="card">
+      <h2>Długość odcinków trasy (km)</h2>
+      <div id="odcinki_sliders"></div>
+      <div class="sum-km" id="lbl_suma_km">Łączna długość trasy: 300 km</div>
+    </div>
+
+    <div class="card">
+      <button class="btn-full btn-primary" id="btn_uruchom">Uruchom optymalizację (AG + 1000 tras)</button>
+      <button class="btn-full btn-secondary" id="btn_jeden" disabled>Wylosuj 1 rzeczywisty przejazd</button>
+      <div class="status" id="lbl_status">Gotowy. Ustaw suwaki i kliknij przycisk powyżej.</div>
+
+      <h2 style="margin-top:14px;">Symulacja pojedynczego przejazdu</h2>
+      <div class="single-trip-box" id="box_pojedynczy">Po obliczeniu optimum kliknij „Wylosuj 1 rzeczywisty przejazd”, aby zobaczyć dyskretny wynik (0 zł lub pełny mandat).</div>
+    </div>
+
+    <!-- REKLAMA BOCZNA (300x250) -->
+    <div class="ad-slot ad-sidebar">
+      <span>Miejsce na reklamę boczną (300x250 AdSense)</span>
+      <!--
+      <ins class="adsbygoogle"
+           style="display:inline-block;width:300px;height:250px"
+           data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"
+           data-ad-slot="2222222222"></ins>
+      <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+      -->
+    </div>
+  </aside>
+
+  <!-- PRAWY PANEL -->
+  <main>
+    <div class="card">
+      <h2>1. Optymalne prędkości i pełne kwoty mandatów przy kontroli</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Odcinek trasy</th>
+              <th>Dystans</th>
+              <th>Limit</th>
+              <th>Bez app (czyste konto)</th>
+              <th>Z app (czyste konto)</th>
+              <th>Z app (recydywa x2)</th>
+            </tr>
+          </thead>
+          <tbody id="tbody_predkosci">
+            <tr><td colspan="6" style="text-align:center;color:#64748b;">Uruchom optymalizację, aby zobaczyć wyniki.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Podsumowanie statystyczne z 1000 symulowanych przejazdów</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Metryka</th>
+              <th>Jazda przepisowa</th>
+              <th>AG bez app</th>
+              <th>AG z app</th>
+              <th>AG z app (recydywa)</th>
+            </tr>
+          </thead>
+          <tbody id="tbody_koszty">
+            <tr><td colspan="5" style="text-align:center;color:#64748b;">Brak danych symulacji.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. Struktura średniego kosztu całkowitego trasy (zł)</h2>
+      <canvas id="canvas_wykres"></canvas>
+    </div>
+  </main>
+</div>
+
+<!-- REKLAMA DOLNA -->
+<div class="ad-slot ad-bottom">
+  <span>Miejsce na reklamę dolną (Responsive AdSense)</span>
+  <!--
+  <ins class="adsbygoogle"
+       style="display:block;width:100%"
+       data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"
+       data-ad-slot="3333333333"
+       data-ad-format="auto"
+       data-full-width-responsive="true"></ins>
+  <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+  -->
+</div>
+
+<footer>
+  Narzędzie ma charakter edukacyjno-symulacyjny. Strona wykorzystuje pliki cookie oraz pamięć lokalną przeglądarki do obsługi reklam (Google AdSense) i zapamiętania Twojego wyboru prywatności.
+  <button type="button" class="footer-link" id="btn_open_cookie_settings">Zarządzaj ustawieniami plików cookies</button>
+</footer>
+
+<!-- =====================================================================
+     BANER ZGODY COOKIES (RODO / GOOGLE CONSENT MODE V2)
+     ===================================================================== -->
+<div class="cookie-overlay" id="cookie_banner" role="dialog" aria-modal="true" aria-labelledby="cookie_title">
+  <div class="cookie-modal">
+    <h3 id="cookie_title">Szanujemy Twoją prywatność (Ustawienia plików cookies i RODO)</h3>
+    <p>
+      Używamy plików cookie oraz podobnych technologii (Google Consent Mode v2), aby wyświetlać dopasowane lub podstawowe reklamy Google AdSense oraz analizować ruch na stronie. Możesz zaakceptować wszystkie pliki cookie, odrzucić opcjonalne lub dostosować swoje preferencje. Zgodę możesz wycofać w dowolnym momencie w stopce strony.
+    </p>
+
+    <div class="cookie-details" id="cookie_prefs_panel">
+      <div class="cookie-option">
+        <div>
+          <strong>Niezbędne (techniczne)</strong>
+          <small>Wymagane do zapisania Twojego wyboru prywatności i poprawnego działania kalkulatora.</small>
+        </div>
+        <input type="checkbox" checked disabled />
+      </div>
+      <div class="cookie-option">
+        <div>
+          <strong>Reklamowe i personalizacja (ad_storage, ad_user_data, ad_personalization)</strong>
+          <small>Pozwalają Google AdSense wyświetlać spersonalizowane reklamy i mierzyć ich skuteczność.</small>
+        </div>
+        <input type="checkbox" id="chk_cookie_ads" />
+      </div>
+      <div class="cookie-option">
+        <div>
+          <strong>Analityczne (analytics_storage)</strong>
+          <small>Pomagają mierzyć statystyki odwiedzin i wydajność strony.</small>
+        </div>
+        <input type="checkbox" id="chk_cookie_analytics" />
+      </div>
+    </div>
+
+    <div class="cookie-actions">
+      <button type="button" class="btn-cookie btn-cookie-prefs" id="btn_cookie_toggle_prefs">Dostosuj</button>
+      <button type="button" class="btn-cookie btn-cookie-reject" id="btn_cookie_reject">Odrzuć</button>
+      <button type="button" class="btn-cookie btn-cookie-accept" id="btn_cookie_accept">Akceptuj wszystkie</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// 0. OBSŁUGA BANERA RODO / CONSENT MODE V2
+// ==========================================
+const CONSENT_STORAGE_KEY = "rodo_consent_v2";
+
+function zastosujIZapiszZgode(adsGranted, analyticsGranted) {
+  gtag("consent", "update", {
+    ad_storage: adsGranted ? "granted" : "denied",
+    ad_user_data: adsGranted ? "granted" : "denied",
+    ad_personalization: adsGranted ? "granted" : "denied",
+    analytics_storage: analyticsGranted ? "granted" : "denied"
+  });
+
+  try {
+    localStorage.setItem(
+      CONSENT_STORAGE_KEY,
+      JSON.stringify({
+        ads: Boolean(adsGranted),
+        analytics: Boolean(analyticsGranted),
+        timestamp: new Date().toISOString()
+      })
+    );
+  } catch (e) {
+    // Brak dostępu do localStorage
+  }
+
+  document.getElementById("cookie_banner").classList.remove("visible");
+}
+
+function inicjalizujBanerRodo() {
+  const banner = document.getElementById("cookie_banner");
+  const panel = document.getElementById("cookie_prefs_panel");
+  const btnToggle = document.getElementById("btn_cookie_toggle_prefs");
+  const btnReject = document.getElementById("btn_cookie_reject");
+  const btnAccept = document.getElementById("btn_cookie_accept");
+  const btnFooterOpen = document.getElementById("btn_open_cookie_settings");
+  const chkAds = document.getElementById("chk_cookie_ads");
+  const chkAnalytics = document.getElementById("chk_cookie_analytics");
+
+  let zapisana = null;
+  try {
+    const raw = localStorage.getItem(CONSENT_STORAGE_KEY);
+    if (raw) zapisana = JSON.parse(raw);
+  } catch (e) {}
+
+  if (!zapisana) {
+    banner.classList.add("visible");
+  } else {
+    chkAds.checked = Boolean(zapisana.ads);
+    chkAnalytics.checked = Boolean(zapisana.analytics);
+  }
+
+  btnToggle.addEventListener("click", () => {
+    const otwarty = panel.classList.toggle("open");
+    if (otwarty) {
+      btnAccept.textContent = "Zapisz wybrane";
+      btnAccept.dataset.mode = "custom";
+    } else {
+      btnAccept.textContent = "Akceptuj wszystkie";
+      btnAccept.dataset.mode = "all";
+    }
+  });
+
+  btnReject.addEventListener("click", () => {
+    chkAds.checked = false;
+    chkAnalytics.checked = false;
+    zastosujIZapiszZgode(false, false);
+  });
+
+  btnAccept.addEventListener("click", () => {
+    if (btnAccept.dataset.mode === "custom") {
+      zastosujIZapiszZgode(chkAds.checked, chkAnalytics.checked);
+    } else {
+      chkAds.checked = true;
+      chkAnalytics.checked = true;
+      zastosujIZapiszZgode(true, true);
+    }
+  });
+
+  btnFooterOpen.addEventListener("click", () => {
+    panel.classList.add("open");
+    btnAccept.textContent = "Zapisz wybrane";
+    btnAccept.dataset.mode = "custom";
+    banner.classList.add("visible");
+  });
+}
+
+// ==========================================
+// 1. DANE TRASY, TARYFIKATOR I GENERATOR PRNG
+// ==========================================
+const DOMYSLNE_ODCINKI = [
+  { nazwa: "Wyjazd z miasta",  dystans: 20,  limit: 50,  szansa_bez_app: 0.045, szansa_z_app: 0.015 },
+  { nazwa: "Droga krajowa I",  dystans: 80,  limit: 90,  szansa_bez_app: 0.035, szansa_z_app: 0.010 },
+  { nazwa: "Droga ekspresowa", dystans: 120, limit: 120, szansa_bez_app: 0.010, szansa_z_app: 0.005 },
+  { nazwa: "Roboty drogowe",   dystans: 30,  limit: 70,  szansa_bez_app: 0.020, szansa_z_app: 0.0075 },
+  { nazwa: "Droga krajowa II", dystans: 50,  limit: 90,  szansa_bez_app: 0.035, szansa_z_app: 0.010 },
+];
+
+const V_MIN = 40;
+const V_MAX = 170;
+const SZANSA_KRZYZOWANIA = 0.85;
+const SZANSA_MUTACJI = 0.25;
+const ROZMIAR_TURNIEJU = 4;
+const ELITA = 2;
+const SYMULACJE_W_OCENIE = 80;
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function() {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function taryfikator(przekroczenie, recydywa = false) {
+  if (przekroczenie <= 0) return [0, 0];
+  let mandat = 0, punkty = 0;
+  if (przekroczenie <= 10)      { mandat = 50;   punkty = 1; }
+  else if (przekroczenie <= 15) { mandat = 100;  punkty = 2; }
+  else if (przekroczenie <= 20) { mandat = 200;  punkty = 3; }
+  else if (przekroczenie <= 25) { mandat = 300;  punkty = 5; }
+  else if (przekroczenie <= 30) { mandat = 400;  punkty = 7; }
+  else if (przekroczenie <= 40) { mandat = 800;  punkty = 9; }
+  else if (przekroczenie <= 50) { mandat = 1000; punkty = 11; }
+  else if (przekroczenie <= 60) { mandat = 1500; punkty = 13; }
+  else if (przekroczenie <= 70) { mandat = 2000; punkty = 14; }
+  else                          { mandat = 2500; punkty = 15; }
+
+  if (recydywa && przekroczenie > 30) mandat *= 2;
+  return [mandat, punkty];
+}
+
+function spalanieNa100km(v) {
+  const baza = 6.0;
+  return v >= 80
+    ? baza + 0.0012 * Math.pow(v - 80, 2)
+    : baza + 0.0005 * Math.pow(80 - v, 2);
+}
+
+// ==========================================
+// 2. SILNIK SYMULACJI I ALGORYTMU GENETYCZNEGO
+// ==========================================
+class SilnikOptymalizacji {
+  constructor(odcinki, params, seed = 42) {
+    this.odcinki = odcinki;
+    this.kosztGodziny = params.kosztGodziny;
+    this.cenaPaliwa = params.cenaPaliwa;
+    this.maxPunkty = params.maxPunkty;
+    this.rozmiarPopulacji = params.rozmiarPopulacji;
+    this.liczbaPokolen = params.liczbaPokolen;
+    this.rand = seed !== null ? mulberry32(seed) : Math.random;
+  }
+
+  randInt(min, max) {
+    return Math.floor(this.rand() * (max - min + 1)) + min;
+  }
+
+  kosztyStaleTrasy(chromosom) {
+    let czasCalkowity = 0;
+    let kosztPaliwa = 0;
+    for (let i = 0; i < this.odcinki.length; i++) {
+      const v = chromosom[i];
+      const d = this.odcinki[i].dystans;
+      czasCalkowity += d / v;
+      kosztPaliwa += (d / 100.0) * spalanieNa100km(v) * this.cenaPaliwa;
+    }
+    return [czasCalkowity, czasCalkowity * this.kosztGodziny, kosztPaliwa];
+  }
+
+  symulujPojedynczyPrzejazd(chromosom, uzywaOstrzegania, maJuzRecydywe) {
+    const [czasH, kosztCzasu, kosztPaliwa] = this.kosztyStaleTrasy(chromosom);
+    let zaplaconeMandaty = 0;
+    let otrzymanePunkty = 0;
+    let aktywnaRecydywa = maJuzRecydywe;
+    let liczbaRecydyw = 0;
+    const zlapania = [];
+
+    for (let i = 0; i < this.odcinki.length; i++) {
+      const v = chromosom[i];
+      const o = this.odcinki[i];
+      const szansa = uzywaOstrzegania ? o.szansa_z_app : o.szansa_bez_app;
+      const przekroczenie = Math.max(0, v - o.limit);
+
+      if (przekroczenie > 0 && this.rand() < szansa) {
+        const czyPodwoic = aktywnaRecydywa && (przekroczenie > 30);
+        const [mandat, punkty] = taryfikator(przekroczenie, czyPodwoic);
+        zaplaconeMandaty += mandat;
+        otrzymanePunkty += punkty;
+
+        const tag = czyPodwoic ? " [RECYDYWA x2]" : "";
+        zlapania.push(`${o.nazwa} (+${przekroczenie} km/h -> ${mandat} zł${tag})`);
+
+        if (czyPodwoic) liczbaRecydyw++;
+        else if (przekroczenie > 30) aktywnaRecydywa = true;
+      }
+    }
+
+    const karaPrawko = otrzymanePunkty > this.maxPunkty ? 10000.0 : 0.0;
+    const kosztCalkowity = kosztCzasu + kosztPaliwa + zaplaconeMandaty + karaPrawko;
+
+    return {
+      czasH, kosztCzasu, kosztPaliwa,
+      mandat: zaplaconeMandaty,
+      karaPrawko,
+      punkty: otrzymanePunkty,
+      liczbaRecydyw,
+      kosztCalkowity,
+      zlapania
+    };
+  }
+
+  fitness(chromosom, uzywaOstrzegania, maJuzRecydywe) {
+    let suma = 0;
+    for (let i = 0; i < SYMULACJE_W_OCENIE; i++) {
+      suma += this.symulujPojedynczyPrzejazd(chromosom, uzywaOstrzegania, maJuzRecydywe).kosztCalkowity;
+    }
+    return -(suma / SYMULACJE_W_OCENIE);
+  }
+
+  selekcjaTurniejowa(populacja) {
+    let best = populacja[this.randInt(0, populacja.length - 1)];
+    for (let i = 1; i < ROZMIAR_TURNIEJU; i++) {
+      const kandydat = populacja[this.randInt(0, populacja.length - 1)];
+      if (kandydat.ocena > best.ocena) best = kandydat;
+    }
+    return best.geny;
+  }
+
+  uruchomAlgorytm(uzywaOstrzegania, maJuzRecydywe) {
+    let populacja = Array.from({ length: this.rozmiarPopulacji }, () => ({
+      geny: this.odcinki.map(() => this.randInt(V_MIN, V_MAX)),
+      ocena: 0
+    }));
+
+    for (let pok = 0; pok < this.liczbaPokolen; pok++) {
+      for (const os of populacja) {
+        os.ocena = this.fitness(os.geny, uzywaOstrzegania, maJuzRecydywe);
+      }
+      populacja.sort((a, b) => b.ocena - a.ocena);
+
+      const nowaPop = populacja.slice(0, ELITA).map(os => ({ geny: [...os.geny], ocena: os.ocena }));
+
+      while (nowaPop.length < this.rozmiarPopulacji) {
+        const r1 = this.selekcjaTurniejowa(populacja);
+        const r2 = this.selekcjaTurniejowa(populacja);
+        let d1 = [...r1], d2 = [...r2];
+
+        if (this.rand() <= SZANSA_KRZYZOWANIA) {
+          const pkt = this.randInt(1, r1.length - 1);
+          d1 = [...r1.slice(0, pkt), ...r2.slice(pkt)];
+          d2 = [...r2.slice(0, pkt), ...r1.slice(pkt)];
+        }
+
+        for (const dziecko of [d1, d2]) {
+          for (let i = 0; i < dziecko.length; i++) {
+            if (this.rand() < SZANSA_MUTACJI) {
+              dziecko[i] = Math.max(V_MIN, Math.min(V_MAX, dziecko[i] + this.randInt(-20, 20)));
+            }
+          }
+          if (nowaPop.length < this.rozmiarPopulacji) {
+            nowaPop.push({ geny: dziecko, ocena: 0 });
+          }
+        }
+      }
+      populacja = nowaPop;
+    }
+
+    for (const os of populacja) {
+      os.ocena = this.fitness(os.geny, uzywaOstrzegania, maJuzRecydywe);
+    }
+    populacja.sort((a, b) => b.ocena - a.ocena);
+    return populacja[0].geny;
+  }
+
+  statystyka1000Tras(chromosom, uzywaOstrzegania, maJuzRecydywe, n = 1000) {
+    let sumaMandatowNiezerowych = 0;
+    let liczbaZMandatem = 0;
+    let trasyZRecydywa = 0;
+    let maxMandat = 0;
+    let sumaKosztowCalkowitych = 0;
+    let sumaMandatowIKar = 0;
+    let pierwszy = null;
+
+    for (let i = 0; i < n; i++) {
+      const w = this.symulujPojedynczyPrzejazd(chromosom, uzywaOstrzegania, maJuzRecydywe);
+      if (i === 0) pierwszy = w;
+      if (w.mandat > 0) {
+        sumaMandatowNiezerowych += w.mandat;
+        liczbaZMandatem++;
+        if (w.mandat > maxMandat) maxMandat = w.mandat;
+      }
+      if (w.liczbaRecydyw > 0) trasyZRecydywa++;
+      sumaMandatowIKar += w.mandat + w.karaPrawko;
+      sumaKosztowCalkowitych += w.kosztCalkowity;
+    }
+
+    return {
+      czasH: pierwszy.czasH,
+      kosztCzasu: pierwszy.kosztCzasu,
+      kosztPaliwa: pierwszy.kosztPaliwa,
+      sredniKosztMandatowIKar: sumaMandatowIKar / n,
+      procentZMandatem: (liczbaZMandatem / n) * 100,
+      procentRecydyw: (trasyZRecydywa / n) * 100,
+      sredniMandatGdyZlapany: liczbaZMandatem > 0 ? sumaMandatowNiezerowych / liczbaZMandatem : 0,
+      maxMandat,
+      sredniKosztCalkowity: sumaKosztowCalkowitych / n
+    };
+  }
+}
+
+// ==========================================
+// 3. OBSŁUGA SUWAKÓW, TABEL I WYKRESU
+// ==========================================
+let ostatniSilnik = null;
+let ostatnieWyniki = null;
+
+function inicjalizujSuwaki() {
+  const kontener = document.getElementById("odcinki_sliders");
+  DOMYSLNE_ODCINKI.forEach((o, idx) => {
+    const div = document.createElement("div");
+    div.className = "slider-group";
+    div.innerHTML = `
+      <div class="slider-header">
+        <span>${o.nazwa} (limit ${o.limit} km/h):</span>
+        <strong id="lbl_dys_${idx}">${o.dystans} km</strong>
+      </div>
+      <input type="range" id="in_dys_${idx}" min="5" max="300" step="5" value="${o.dystans}" />
+    `;
+    kontener.appendChild(div);
+    document.getElementById(`in_dys_${idx}`).addEventListener("input", (e) => {
+      document.getElementById(`lbl_dys_${idx}`).textContent = `${e.target.value} km`;
+      aktualizujSumeKm();
+    });
+  });
+
+  document.getElementById("in_koszt_h").addEventListener("input", (e) => {
+    document.getElementById("lbl_koszt_h").textContent = `${e.target.value} zł/h`;
+  });
+  document.getElementById("in_cena_paliwa").addEventListener("input", (e) => {
+    document.getElementById("lbl_cena_paliwa").textContent = `${parseFloat(e.target.value).toFixed(2)} zł/l`;
+  });
+  document.getElementById("in_max_punkty").addEventListener("input", (e) => {
+    document.getElementById("lbl_max_punkty").textContent = `${e.target.value} pkt`;
+  });
+  document.getElementById("in_populacja").addEventListener("input", (e) => {
+    document.getElementById("lbl_populacja").textContent = `${e.target.value} os.`;
+  });
+  document.getElementById("in_pokolenia").addEventListener("input", (e) => {
+    document.getElementById("lbl_pokolenia").textContent = `${e.target.value} pok.`;
+  });
+}
+
+function aktualizujSumeKm() {
+  let suma = 0;
+  DOMYSLNE_ODCINKI.forEach((_, idx) => {
+    suma += parseInt(document.getElementById(`in_dys_${idx}`).value, 10);
+  });
+  document.getElementById("lbl_suma_km").textContent = `Łączna długość trasy: ${suma} km`;
+}
+
+function formatujKomorke(v, limit, recydywa) {
+  const roz = v - limit;
+  const rozStr = roz > 0 ? `+${roz}` : `${roz}`;
+  const [mandat] = taryfikator(Math.max(0, roz), recydywa);
+  return `${v} km/h (${rozStr} | ${mandat} zł)`;
+}
+
+function wypelnijTabele(w) {
+  const tb1 = document.getElementById("tbody_predkosci");
+  tb1.innerHTML = w.odcinki.map((o, i) => `
+    <tr>
+      <td>${o.nazwa}</td>
+      <td>${o.dystans} km</td>
+      <td>${o.limit} km/h</td>
+      <td>${formatujKomorke(w.najBez[i], o.limit, false)}</td>
+      <td>${formatujKomorke(w.najZ[i], o.limit, false)}</td>
+      <td>${formatujKomorke(w.najRec[i], o.limit, true)}</td>
+    </tr>
+  `).join("");
+
+  const { sPrzep: sp, sBez: sb, sZ: sz, sRec: sr } = w;
+  const wiersze = [
+    ["Czas przejazdu (h)", `${sp.czasH.toFixed(2)} h`, `${sb.czasH.toFixed(2)} h`, `${sz.czasH.toFixed(2)} h`, `${sr.czasH.toFixed(2)} h`, false],
+    ["Koszt czasu kierowcy", `${sp.kosztCzasu.toFixed(2)} zł`, `${sb.kosztCzasu.toFixed(2)} zł`, `${sz.kosztCzasu.toFixed(2)} zł`, `${sr.kosztCzasu.toFixed(2)} zł`, false],
+    ["Koszt paliwa", `${sp.kosztPaliwa.toFixed(2)} zł`, `${sb.kosztPaliwa.toFixed(2)} zł`, `${sz.kosztPaliwa.toFixed(2)} zł`, `${sr.kosztPaliwa.toFixed(2)} zł`, false],
+    ["Szansa na mandat na trasie", `${sp.procentZMandatem.toFixed(1)}%`, `${sb.procentZMandatem.toFixed(1)}%`, `${sz.procentZMandatem.toFixed(1)}%`, `${sr.procentZMandatem.toFixed(1)}%`, false],
+    ["Udział tras z mandatem x2", `${sp.procentRecydyw.toFixed(1)}%`, `${sb.procentRecydyw.toFixed(1)}%`, `${sz.procentRecydyw.toFixed(1)}%`, `${sr.procentRecydyw.toFixed(1)}%`, false],
+    ["Średni mandat (gdy złapie)", `${Math.round(sp.sredniMandatGdyZlapany)} zł`, `${Math.round(sb.sredniMandatGdyZlapany)} zł`, `${Math.round(sz.sredniMandatGdyZlapany)} zł`, `${Math.round(sr.sredniMandatGdyZlapany)} zł`, false],
+    ["Najwyższy mandat w 1000 tras", `${sp.maxMandat} zł`, `${sb.maxMandat} zł`, `${sz.maxMandat} zł`, `${sr.maxMandat} zł`, false],
+    ["ŚREDNI KOSZT CAŁKOWITY", `${sp.sredniKosztCalkowity.toFixed(2)} zł`, `${sb.sredniKosztCalkowity.toFixed(2)} zł`, `${sz.sredniKosztCalkowity.toFixed(2)} zł`, `${sr.sredniKosztCalkowity.toFixed(2)} zł`, true],
+  ];
+
+  document.getElementById("tbody_koszty").innerHTML = wiersze.map(([m, c1, c2, c3, c4, sum]) => `
+    <tr class="${sum ? "summary-row" : ""}">
+      <td>${m}</td><td>${c1}</td><td>${c2}</td><td>${c3}</td><td>${c4}</td>
+    </tr>
+  `).join("");
+}
+
+function symulujJedenPrzejazd() {
+  if (!ostatniSilnik || !ostatnieWyniki) return;
+  const pZ = ostatniSilnik.symulujPojedynczyPrzejazd(ostatnieWyniki.najZ, true, false);
+  const pRec = ostatniSilnik.symulujPojedynczyPrzejazd(ostatnieWyniki.najRec, true, true);
+
+  document.getElementById("box_pojedynczy").textContent =
+    `[Z app — czyste konto]\n` +
+    `Mandat: ${pZ.mandat} zł | Koszt: ${pZ.kosztCalkowity.toFixed(2)} zł\n` +
+    `Kontrole: ${pZ.zlapania.length ? pZ.zlapania.join(", ") : "brak (0 zł)"}\n\n` +
+    `[Z app — recydywa]\n` +
+    `Mandat: ${pRec.mandat} zł | Koszt: ${pRec.kosztCalkowity.toFixed(2)} zł\n` +
+    `Kontrole: ${pRec.zlapania.length ? pRec.zlapania.join(", ") : "brak (0 zł)"}`;
+}
+
+function rysujWykres() {
+  const canvas = document.getElementById("canvas_wykres");
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  const width = rect.width;
+  const height = rect.height;
+
+  ctx.clearRect(0, 0, width, height);
+  if (!ostatnieWyniki) {
+    ctx.fillStyle = "#64748b";
+    ctx.font = "13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Wykres struktury kosztów pojawi się po uruchomieniu optymalizacji.", width / 2, height / 2);
+    return;
+  }
+
+  const w = ostatnieWyniki;
+  const serie = [
+    ["Jazda przepisowa", w.sPrzep],
+    ["AG bez app", w.sBez],
+    ["AG z app", w.sZ],
+    ["AG z app (recydywa)", w.sRec],
+  ];
+
+  const maxKoszt = Math.max(...serie.map(s => s[1].sredniKosztCalkowity)) * 1.18;
+  const padLeft = 60, padRight = 175, padTop = 24, padBottom = 34;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+
+  ctx.strokeStyle = "#94a3b8";
+  ctx.beginPath();
+  ctx.moveTo(padLeft, padTop);
+  ctx.lineTo(padLeft, padTop + plotH);
+  ctx.lineTo(padLeft + plotW, padTop + plotH);
+  ctx.stroke();
+
+  ctx.font = "11px system-ui, sans-serif";
+  ctx.textAlign = "right";
+  for (let k = 0; k <= 4; k++) {
+    const val = (maxKoszt / 4) * k;
+    const y = padTop + plotH - (val / maxKoszt) * plotH;
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.beginPath();
+    ctx.moveTo(padLeft, y);
+    ctx.lineTo(padLeft + plotW, y);
+    ctx.stroke();
+
+    ctx.fillStyle = "#475569";
+    ctx.fillText(`${Math.round(val)} zł`, padLeft - 8, y + 4);
+  }
+
+  const kolory = { czas: "#3b82f6", paliwo: "#10b981", mandat: "#ef4444" };
+  const slotW = plotW / serie.length;
+  const barW = Math.min(72, slotW * 0.55);
+
+  ctx.textAlign = "center";
+  serie.forEach(([etykieta, st], idx) => {
+    const cx = padLeft + slotW * (idx + 0.5);
+    const x0 = cx - barW / 2;
+
+    const hCzas = (st.kosztCzasu / maxKoszt) * plotH;
+    const hPal = (st.kosztPaliwa / maxKoszt) * plotH;
+    const hMan = (st.sredniKosztMandatowIKar / maxKoszt) * plotH;
+
+    const yBase = padTop + plotH;
+    const y1 = yBase - hCzas;
+    const y2 = y1 - hPal;
+    const y3 = y2 - hMan;
+
+    ctx.fillStyle = kolory.czas;
+    ctx.fillRect(x0, y1, barW, hCzas);
+    ctx.fillStyle = kolory.paliwo;
+    ctx.fillRect(x0, y2, barW, hPal);
+    if (hMan > 0.5) {
+      ctx.fillStyle = kolory.mandat;
+      ctx.fillRect(x0, y3, barW, hMan);
+    }
+
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 12px system-ui, sans-serif";
+    ctx.fillText(`${st.sredniKosztCalkowity.toFixed(1)} zł`, cx, y3 - 7);
+
+    ctx.fillStyle = "#334155";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.fillText(etykieta, cx, yBase + 18);
+  });
+
+  // Legenda
+  const lx = padLeft + plotW + 18;
+  let ly = padTop + 14;
+  ctx.textAlign = "left";
+  ctx.font = "12px system-ui, sans-serif";
+  [
+    ["Koszt czasu", kolory.czas],
+    ["Koszt paliwa", kolory.paliwo],
+    ["Śr. mandaty i kary", kolory.mandat],
+  ].forEach(([nazwa, kolor]) => {
+    ctx.fillStyle = kolor;
+    ctx.fillRect(lx, ly, 14, 14);
+    ctx.fillStyle = "#1e293b";
+    ctx.fillText(nazwa, lx + 22, ly + 11);
+    ly += 24;
+  });
+}
+
+document.getElementById("btn_uruchom").addEventListener("click", () => {
+  const btn = document.getElementById("btn_uruchom");
+  const status = document.getElementById("lbl_status");
+  btn.disabled = true;
+  status.textContent = "Trwa ewolucja populacji i symulacja 1000 przejazdów...";
+
+  setTimeout(() => {
+    const odcinki = DOMYSLNE_ODCINKI.map((o, idx) => ({
+      ...o,
+      dystans: parseInt(document.getElementById(`in_dys_${idx}`).value, 10)
+    }));
+    const params = {
+      kosztGodziny: parseFloat(document.getElementById("in_koszt_h").value),
+      cenaPaliwa: parseFloat(document.getElementById("in_cena_paliwa").value),
+      maxPunkty: parseInt(document.getElementById("in_max_punkty").value, 10),
+      rozmiarPopulacji: parseInt(document.getElementById("in_populacja").value, 10),
+      liczbaPokolen: parseInt(document.getElementById("in_pokolenia").value, 10),
+    };
+    const seed = document.getElementById("in_staly_seed").checked ? 42 : null;
+
+    const silnik = new SilnikOptymalizacji(odcinki, params, seed);
+    const przepisowy = odcinki.map(o => o.limit);
+    const najBez = silnik.uruchomAlgorytm(false, false);
+    const najZ = silnik.uruchomAlgorytm(true, false);
+    const najRec = silnik.uruchomAlgorytm(true, true);
+
+    ostatniSilnik = silnik;
+    ostatnieWyniki = {
+      odcinki, najBez, najZ, najRec,
+      sPrzep: silnik.statystyka1000Tras(przepisowy, true, false),
+      sBez: silnik.statystyka1000Tras(najBez, false, false),
+      sZ: silnik.statystyka1000Tras(najZ, true, false),
+      sRec: silnik.statystyka1000Tras(najRec, true, true),
+    };
+
+    wypelnijTabele(ostatnieWyniki);
+    rysujWykres();
+    symulujJedenPrzejazd();
+
+    btn.disabled = false;
+    document.getElementById("btn_jeden").disabled = false;
+    status.textContent = "Optymalizacja zakończona pomyślnie.";
+  }, 20);
+});
+
+document.getElementById("btn_jeden").addEventListener("click", symulujJedenPrzejazd);
+window.addEventListener("resize", rysujWykres);
+
+inicjalizujBanerRodo();
+inicjalizujSuwaki();
+rysujWykres();
+</script>
+</body>
+</html>
