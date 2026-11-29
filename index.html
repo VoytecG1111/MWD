@@ -251,11 +251,113 @@
     .btn-secondary:hover { background: #cbd5e1; }
     .btn-secondary:disabled { opacity: 0.5; cursor: not-allowed; }
 
-    .status {
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin-top: 8px;
+    /* =====================================================================
+       PASEK ŁADOWANIA Z AUTEM JADĄCYM PO DRODZE
+       ===================================================================== */
+    .road-loader {
+      margin-top: 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px;
     }
+    .road-loader-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.81rem;
+      margin-bottom: 7px;
+    }
+    .road-loader-header span {
+      color: var(--muted);
+    }
+    .road-loader-header strong {
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .road-track {
+      position: relative;
+      height: 44px;
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      border-radius: 8px;
+      border-top: 3px solid #94a3b8;
+      border-bottom: 3px solid #94a3b8;
+      overflow: hidden;
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45);
+    }
+    .road-progress-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 0%;
+      background: linear-gradient(90deg, rgba(37, 99, 235, 0.25) 0%, rgba(56, 189, 248, 0.45) 100%);
+      pointer-events: none;
+    }
+    .road-dashes {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 3px;
+      transform: translateY(-50%);
+      background: repeating-linear-gradient(
+        90deg,
+        #f8fafc 0px,
+        #f8fafc 14px,
+        transparent 14px,
+        transparent 28px
+      );
+      opacity: 0.78;
+    }
+    .road-loader.active .road-dashes {
+      animation: roadScroll 0.45s linear infinite;
+    }
+    @keyframes roadScroll {
+      from { background-position-x: 0px; }
+      to { background-position-x: -28px; }
+    }
+    .road-finish {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 1.05rem;
+      line-height: 1;
+      filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6));
+      user-select: none;
+    }
+    .road-car {
+      position: absolute;
+      bottom: 4px;
+      left: 4px;
+      width: 62px;
+      height: 23px;
+      pointer-events: none;
+      will-change: left, transform;
+    }
+    .road-loader.active .road-car {
+      animation: carBounce 0.22s ease-in-out infinite;
+    }
+    @keyframes carBounce {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-1.3px); }
+    }
+    .car-exhaust {
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .road-loader.active .car-exhaust {
+      opacity: 1;
+      animation: exhaustPulse 0.35s ease-in-out infinite alternate;
+    }
+    @keyframes exhaustPulse {
+      from { transform: translateX(0px) scaleX(0.85); opacity: 0.45; }
+      to { transform: translateX(-3px) scaleX(1.15); opacity: 0.9; }
+    }
+
     .single-trip-box {
       background: #f8fafc;
       border: 1px solid #e2e8f0;
@@ -479,7 +581,46 @@
     <div class="card">
       <button class="btn-full btn-primary" id="btn_uruchom">Uruchom optymalizację (AG + 1000 tras)</button>
       <button class="btn-full btn-secondary" id="btn_jeden" disabled>Wylosuj 1 rzeczywisty przejazd</button>
-      <div class="status" id="lbl_status">Gotowy. Ustaw suwaki i kliknij przycisk powyżej.</div>
+
+      <!-- PASEK ŁADOWANIA Z AUTEM JADĄCYM PO DRODZE -->
+      <div class="road-loader" id="road_loader">
+        <div class="road-loader-header">
+          <span id="lbl_status">Gotowy. Ustaw suwaki i kliknij przycisk powyżej.</span>
+          <strong id="lbl_procent">0%</strong>
+        </div>
+        <div class="road-track" id="road_track">
+          <div class="road-progress-fill" id="road_fill"></div>
+          <div class="road-dashes"></div>
+          <div class="road-finish" title="Meta optymalizacji">🏁</div>
+          <div class="road-car" id="road_car">
+            <svg viewBox="0 0 86 28" width="62" height="23" aria-hidden="true">
+              <!-- Smugi prędkości za autem -->
+              <g class="car-exhaust" stroke="#93c5fd" stroke-width="1.6" stroke-linecap="round">
+                <line x1="1" y1="12" x2="10" y2="12" />
+                <line x1="3" y1="16" x2="11" y2="16" />
+                <line x1="0" y1="20" x2="9" y2="20" />
+              </g>
+              <!-- Cień pod autem -->
+              <ellipse cx="42" cy="25.5" rx="27" ry="2.2" fill="rgba(0,0,0,0.55)" />
+              <!-- Karoseria -->
+              <path d="M16 18 L19 11 C21 7 26 5 33 5 L48 5 C54 5 58 8 62 12 L69 14 C71 15 72 17 72 19 L72 21 C72 22 71 23 69 23 L17 23 C15 23 14 22 14 20 Z" fill="#3b82f6" stroke="#1d4ed8" stroke-width="1"/>
+              <!-- Szyby -->
+              <path d="M26 12 L30 7 L47 7 L54 12 Z" fill="#bae6fd" />
+              <line x1="39" y1="7" x2="39" y2="12" stroke="#1e3a8a" stroke-width="1.5" />
+              <!-- Reflektor i wiązka światła -->
+              <path d="M68 15 L72 16 L71 18 L67 17 Z" fill="#fef08a" />
+              <polygon points="72,15 86,11 86,22 72,19" fill="rgba(254, 240, 138, 0.32)" />
+              <!-- Tylne światło -->
+              <rect x="14" y="14" width="3" height="4" rx="1" fill="#ef4444" />
+              <!-- Koła -->
+              <circle cx="27" cy="22" r="4.8" fill="#0f172a" />
+              <circle cx="27" cy="22" r="2.1" fill="#e2e8f0" />
+              <circle cx="58" cy="22" r="4.8" fill="#0f172a" />
+              <circle cx="58" cy="22" r="2.1" fill="#e2e8f0" />
+            </svg>
+          </div>
+        </div>
+      </div>
 
       <h2 style="margin-top:14px;">Symulacja pojedynczego przejazdu</h2>
       <div class="single-trip-box" id="box_pojedynczy">Po obliczeniu optimum kliknij „Wylosuj 1 rzeczywisty przejazd”, aby zobaczyć dyskretny wynik (0 zł lub pełny mandat).</div>
@@ -919,10 +1060,29 @@ class SilnikOptymalizacji {
 }
 
 // ==========================================
-// 3. OBSŁUGA SUWAKÓW, TABEL I WYKRESU
+// 3. OBSŁUGA SUWAKÓW, ANIMACJI AUTA, TABEL I WYKRESU
 // ==========================================
 let ostatniSilnik = null;
 let ostatnieWyniki = null;
+let aktualnyProcent = 0;
+
+function ustawPozycjeAuta(procent) {
+  aktualnyProcent = Math.max(0, Math.min(100, procent));
+  const track = document.getElementById("road_track");
+  const car = document.getElementById("road_car");
+  const fill = document.getElementById("road_fill");
+  const lblProcent = document.getElementById("lbl_procent");
+
+  lblProcent.textContent = `${Math.round(aktualnyProcent)}%`;
+  fill.style.width = `${aktualnyProcent}%`;
+
+  const trackWidth = track.clientWidth || 300;
+  const carWidth = car.offsetWidth || 62;
+  const marginesPrawy = 24; // miejsce na flagę mety
+  const maxLeft = Math.max(4, trackWidth - carWidth - marginesPrawy);
+  const leftPx = 4 + (aktualnyProcent / 100) * (maxLeft - 4);
+  car.style.left = `${leftPx}px`;
+}
 
 function inicjalizujSuwaki() {
   const kontener = document.getElementById("odcinki_sliders");
@@ -1113,7 +1273,6 @@ function rysujWykres() {
     ctx.fillText(etykieta, cx, yBase + 18);
   });
 
-  // Legenda
   const lx = padLeft + plotW + 18;
   let ly = padTop + 14;
   ctx.textAlign = "left";
@@ -1131,56 +1290,142 @@ function rysujWykres() {
   });
 }
 
+// ==========================================
+// 4. URUCHOMIENIE OPTYMALIZACJI Z ANIMACJĄ
+// ==========================================
 document.getElementById("btn_uruchom").addEventListener("click", () => {
   const btn = document.getElementById("btn_uruchom");
+  const btnJeden = document.getElementById("btn_jeden");
   const status = document.getElementById("lbl_status");
+  const loader = document.getElementById("road_loader");
+
   btn.disabled = true;
-  status.textContent = "Trwa ewolucja populacji i symulacja 1000 przejazdów...";
+  btnJeden.disabled = true;
+  loader.classList.add("active");
+  ustawPozycjeAuta(0);
+  status.textContent = "Inicjalizacja populacji i parametrów trasy...";
 
-  setTimeout(() => {
-    const odcinki = DOMYSLNE_ODCINKI.map((o, idx) => ({
-      ...o,
-      dystans: parseInt(document.getElementById(`in_dys_${idx}`).value, 10)
-    }));
-    const params = {
-      kosztGodziny: parseFloat(document.getElementById("in_koszt_h").value),
-      cenaPaliwa: parseFloat(document.getElementById("in_cena_paliwa").value),
-      maxPunkty: parseInt(document.getElementById("in_max_punkty").value, 10),
-      rozmiarPopulacji: parseInt(document.getElementById("in_populacja").value, 10),
-      liczbaPokolen: parseInt(document.getElementById("in_pokolenia").value, 10),
-    };
-    const seed = document.getElementById("in_staly_seed").checked ? 42 : null;
+  const odcinki = DOMYSLNE_ODCINKI.map((o, idx) => ({
+    ...o,
+    dystans: parseInt(document.getElementById(`in_dys_${idx}`).value, 10)
+  }));
+  const params = {
+    kosztGodziny: parseFloat(document.getElementById("in_koszt_h").value),
+    cenaPaliwa: parseFloat(document.getElementById("in_cena_paliwa").value),
+    maxPunkty: parseInt(document.getElementById("in_max_punkty").value, 10),
+    rozmiarPopulacji: parseInt(document.getElementById("in_populacja").value, 10),
+    liczbaPokolen: parseInt(document.getElementById("in_pokolenia").value, 10),
+  };
+  const seed = document.getElementById("in_staly_seed").checked ? 42 : null;
+  const silnik = new SilnikOptymalizacji(odcinki, params, seed);
+  const przepisowy = odcinki.map(o => o.limit);
 
-    const silnik = new SilnikOptymalizacji(odcinki, params, seed);
-    const przepisowy = odcinki.map(o => o.limit);
-    const najBez = silnik.uruchomAlgorytm(false, false);
-    const najZ = silnik.uruchomAlgorytm(true, false);
-    const najRec = silnik.uruchomAlgorytm(true, true);
+  let najBez = null;
+  let najZ = null;
+  let najRec = null;
+  let statystyki = null;
 
-    ostatniSilnik = silnik;
-    ostatnieWyniki = {
-      odcinki, najBez, najZ, najRec,
-      sPrzep: silnik.statystyka1000Tras(przepisowy, true, false),
-      sBez: silnik.statystyka1000Tras(najBez, false, false),
-      sZ: silnik.statystyka1000Tras(najZ, true, false),
-      sRec: silnik.statystyka1000Tras(najRec, true, true),
-    };
+  // Sztucznie wydłużony czas animacji (3200 ms) podzielony na etapy obliczeń
+  const czasCalkowityMs = 3200;
+  let startTime = performance.now();
+  let pauzaCzasu = 0;
+  let krok = 0;
 
-    wypelnijTabele(ostatnieWyniki);
-    rysujWykres();
-    symulujJedenPrzejazd();
+  function wykonajKrokObliczen(fn) {
+    const t0 = performance.now();
+    fn();
+    pauzaCzasu += (performance.now() - t0);
+  }
 
-    btn.disabled = false;
-    document.getElementById("btn_jeden").disabled = false;
-    status.textContent = "Optymalizacja zakończona pomyślnie.";
-  }, 20);
+  function klatkaAnimacji(teraz) {
+    const uplynelo = teraz - startTime - pauzaCzasu;
+    const postep = Math.min(100, (uplynelo / czasCalkowityMs) * 100);
+    ustawPozycjeAuta(postep);
+
+    if (postep >= 18 && krok === 0) {
+      krok = 1;
+      status.textContent = "Ewolucja: jazda bez aplikacji ostrzegającej...";
+      setTimeout(() => {
+        wykonajKrokObliczen(() => { najBez = silnik.uruchomAlgorytm(false, false); });
+        requestAnimationFrame(klatkaAnimacji);
+      }, 15);
+      return;
+    }
+
+    if (postep >= 46 && krok === 1) {
+      krok = 2;
+      status.textContent = "Ewolucja: jazda z aplikacją ostrzegającą...";
+      setTimeout(() => {
+        wykonajKrokObliczen(() => { najZ = silnik.uruchomAlgorytm(true, false); });
+        requestAnimationFrame(klatkaAnimacji);
+      }, 15);
+      return;
+    }
+
+    if (postep >= 72 && krok === 2) {
+      krok = 3;
+      status.textContent = "Optymalizacja dla warunków recydywy (x2)...";
+      setTimeout(() => {
+        wykonajKrokObliczen(() => { najRec = silnik.uruchomAlgorytm(true, true); });
+        requestAnimationFrame(klatkaAnimacji);
+      }, 15);
+      return;
+    }
+
+    if (postep >= 90 && krok === 3) {
+      krok = 4;
+      status.textContent = "Symulacja Monte Carlo (1000 przejazdów)...";
+      setTimeout(() => {
+        wykonajKrokObliczen(() => {
+          statystyki = {
+            sPrzep: silnik.statystyka1000Tras(przepisowy, true, false),
+            sBez: silnik.statystyka1000Tras(najBez, false, false),
+            sZ: silnik.statystyka1000Tras(najZ, true, false),
+            sRec: silnik.statystyka1000Tras(najRec, true, true),
+          };
+        });
+        requestAnimationFrame(klatkaAnimacji);
+      }, 15);
+      return;
+    }
+
+    if (postep < 100) {
+      requestAnimationFrame(klatkaAnimacji);
+    } else {
+      ustawPozycjeAuta(100);
+      loader.classList.remove("active");
+
+      ostatniSilnik = silnik;
+      ostatnieWyniki = {
+        odcinki,
+        najBez,
+        najZ,
+        najRec,
+        ...statystyki
+      };
+
+      wypelnijTabele(ostatnieWyniki);
+      rysujWykres();
+      symulujJedenPrzejazd();
+
+      btn.disabled = false;
+      btnJeden.disabled = false;
+      status.textContent = "Optymalizacja zakończona pomyślnie.";
+    }
+  }
+
+  requestAnimationFrame(klatkaAnimacji);
 });
 
 document.getElementById("btn_jeden").addEventListener("click", symulujJedenPrzejazd);
-window.addEventListener("resize", rysujWykres);
+window.addEventListener("resize", () => {
+  rysujWykres();
+  ustawPozycjeAuta(aktualnyProcent);
+});
 
 inicjalizujBanerRodo();
 inicjalizujSuwaki();
+ustawPozycjeAuta(0);
 rysujWykres();
 </script>
 </body>
