@@ -443,6 +443,34 @@
       display: block;
     }
 
+    .convergence-summary {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .conv-badge {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid #94a3b8;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 0.79rem;
+    }
+    .conv-badge strong {
+      display: block;
+      color: #0f172a;
+      margin-bottom: 2px;
+    }
+    .conv-badge span {
+      color: #475569;
+    }
+    @media (max-width: 720px) {
+      .convergence-summary {
+        grid-template-columns: 1fr;
+      }
+    }
+
     footer {
       max-width: 1360px;
       margin: 0 auto 28px;
@@ -470,8 +498,6 @@
         grid-template-columns: 1fr;
         gap: 0;
       }
-      /* Rozpakowanie aside/main pozwala wyświetlić wyniki zaraz pod przyciskiem startu,
-         a reklamę boczną przesunąć pod wykresy na urządzeniach mobilnych */
       .container > aside,
       .container > main {
         display: contents;
@@ -483,8 +509,9 @@
       .order-5 { order: 5; }
       .order-6 { order: 6; }
       .order-7 { order: 7; }
+      .order-8 { order: 8; }
       .ad-sidebar {
-        order: 8;
+        order: 9;
         margin-top: 0;
         margin-bottom: 14px;
       }
@@ -893,6 +920,12 @@
       <h2>3. Struktura średniego kosztu całkowitego trasy (zł)</h2>
       <canvas id="canvas_wykres"></canvas>
     </div>
+
+    <div class="card order-8">
+      <h2>4. Krzywa zbieżności algorytmu genetycznego — kiedy osiąga optimum</h2>
+      <canvas id="canvas_zbieznosc"></canvas>
+      <div class="convergence-summary" id="zbieznosc_info"></div>
+    </div>
   </main>
 </div>
 
@@ -1191,11 +1224,14 @@ class SilnikOptymalizacji {
       ocena: 0
     }));
 
+    const historia = [];
+
     for (let pok = 0; pok < this.liczbaPokolen; pok++) {
       for (const os of populacja) {
         os.ocena = this.fitness(os.geny, uzywaOstrzegania, maJuzRecydywe);
       }
       populacja.sort((a, b) => b.ocena - a.ocena);
+      historia.push(-populacja[0].ocena);
 
       const nowaPop = populacja.slice(0, ELITA).map(os => ({ geny: [...os.geny], ocena: os.ocena }));
 
@@ -1228,7 +1264,25 @@ class SilnikOptymalizacji {
       os.ocena = this.fitness(os.geny, uzywaOstrzegania, maJuzRecydywe);
     }
     populacja.sort((a, b) => b.ocena - a.ocena);
-    return populacja[0].geny;
+    historia.push(-populacja[0].ocena);
+
+    // Wyznaczenie pokolenia, w którym algorytm ustabilizował się na poziomie optimum (tolerancja 0,4%)
+    const ogon = historia.slice(-Math.min(5, historia.length));
+    const kosztOptimum = ogon.reduce((acc, v) => acc + v, 0) / ogon.length;
+    const progStabilizacji = kosztOptimum * 1.004;
+    let pokolenieOptimum = historia.length - 1;
+    for (let i = 0; i < historia.length; i++) {
+      if (historia[i] <= progStabilizacji) {
+        pokolenieOptimum = i;
+        break;
+      }
+    }
+
+    return {
+      geny: populacja[0].geny,
+      historia,
+      pokolenieOptimum
+    };
   }
 
   statystyka1000Tras(chromosom, uzywaOstrzegania, maJuzRecydywe, n = 1000) {
@@ -1268,7 +1322,7 @@ class SilnikOptymalizacji {
 }
 
 // ==========================================
-// 3. OBSŁUGA SUWAKÓW, ANIMACJI AUTA, TABEL I WYKRESU
+// 3. OBSŁUGA SUWAKÓW, ANIMACJI AUTA, TABEL I WYKRESÓW
 // ==========================================
 let ostatniSilnik = null;
 let ostatnieWyniki = null;
@@ -1441,7 +1495,6 @@ function rysujWykres() {
     ["Śr. mandaty i kary", kolory.mandat],
   ];
 
-  // Legenda: na telefonach nad wykresem, na desktopie po prawej stronie
   if (isMobile) {
     ctx.textAlign = "left";
     ctx.font = "11px system-ui, sans-serif";
@@ -1473,7 +1526,6 @@ function rysujWykres() {
     });
   }
 
-  // Osie i siatka
   ctx.strokeStyle = "#94a3b8";
   ctx.beginPath();
   ctx.moveTo(padLeft, padTop);
@@ -1496,7 +1548,6 @@ function rysujWykres() {
     ctx.fillText(`${Math.round(val)} zł`, padLeft - 6, y + 4);
   }
 
-  // Słupki
   const slotW = plotW / serie.length;
   const barW = Math.min(72, slotW * 0.58);
 
@@ -1538,6 +1589,208 @@ function rysujWykres() {
   });
 }
 
+function rysujWykresZbieznosci() {
+  const canvas = document.getElementById("canvas_zbieznosc");
+  const infoBox = document.getElementById("zbieznosc_info");
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const width = Math.max(260, rect.width);
+  const height = Math.max(240, rect.height);
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, width, height);
+
+  if (!ostatnieWyniki || !ostatnieWyniki.zbieznosc) {
+    infoBox.innerHTML = "";
+    ctx.fillStyle = "#64748b";
+    ctx.font = "13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    const komunikat = width < 420
+      ? "Krzywa zbieżności pojawi się po optymalizacji."
+      : "Wykres dochodzenia do optimum pojawi się po uruchomieniu optymalizacji.";
+    ctx.fillText(komunikat, width / 2, height / 2);
+    return;
+  }
+
+  const { bez, z, rec } = ostatnieWyniki.zbieznosc;
+  const isMobile = width < 620;
+  const krzywe = [
+    { nazwa: "AG bez app", kolor: "#f59e0b", dane: bez },
+    { nazwa: "AG z app", kolor: "#2563eb", dane: z },
+    { nazwa: "AG z app (recydywa)", kolor: "#dc2626", dane: rec },
+  ];
+
+  // Podsumowanie tekstowe pod wykresem
+  infoBox.innerHTML = krzywe.map(k => {
+    const startKoszt = k.dane.historia[0];
+    const koniecKoszt = k.dane.historia[k.dane.historia.length - 1];
+    return `
+      <div class="conv-badge" style="border-left-color:${k.kolor};">
+        <strong>${k.nazwa}: pokolenie ${k.dane.pokolenieOptimum}</strong>
+        <span>Start: ${startKoszt.toFixed(0)} zł → Optimum: ${koniecKoszt.toFixed(1)} zł</span>
+      </div>
+    `;
+  }).join("");
+
+  const wszystkieWartosci = krzywe.flatMap(k => k.dane.historia);
+  const rawMin = Math.min(...wszystkieWartosci);
+  const rawMax = Math.max(...wszystkieWartosci);
+  const zakres = Math.max(20, rawMax - rawMin);
+  const minY = Math.max(0, rawMin - zakres * 0.08);
+  const maxY = rawMax + zakres * 0.08;
+  const maxPok = Math.max(1, bez.historia.length - 1);
+
+  const padLeft = isMobile ? 48 : 62;
+  const padRight = isMobile ? 14 : 185;
+  const padTop = isMobile ? 54 : 24;
+  const padBottom = 38;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+
+  // Legenda
+  if (isMobile) {
+    ctx.textAlign = "left";
+    ctx.font = "11px system-ui, sans-serif";
+    let lx = 6;
+    let ly = 8;
+    krzywe.forEach(k => {
+      const itemW = ctx.measureText(k.nazwa).width + 26;
+      if (lx + itemW > width - 4) {
+        lx = 6;
+        ly += 18;
+      }
+      ctx.fillStyle = k.kolor;
+      ctx.fillRect(lx, ly + 2, 12, 4);
+      ctx.beginPath();
+      ctx.arc(lx + 6, ly + 4, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1e293b";
+      ctx.fillText(k.nazwa, lx + 16, ly + 9);
+      lx += itemW;
+    });
+  } else {
+    const lx = padLeft + plotW + 18;
+    let ly = padTop + 14;
+    ctx.textAlign = "left";
+    ctx.font = "12px system-ui, sans-serif";
+    krzywe.forEach(k => {
+      ctx.fillStyle = k.kolor;
+      ctx.fillRect(lx, ly + 4, 16, 3);
+      ctx.beginPath();
+      ctx.arc(lx + 8, ly + 5.5, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1e293b";
+      ctx.fillText(k.nazwa, lx + 22, ly + 10);
+      ly += 24;
+    });
+
+    // Opis znacznika na legendzie (desktop)
+    ly += 8;
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(lx + 8, ly + 5, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#475569";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.fillText("Osiągnięcie optimum", lx + 22, ly + 9);
+  }
+
+  // Siatka pozioma i oś Y
+  ctx.lineWidth = 1;
+  ctx.font = isMobile ? "10px system-ui, sans-serif" : "11px system-ui, sans-serif";
+  ctx.textAlign = "right";
+  for (let i = 0; i <= 4; i++) {
+    const val = minY + ((maxY - minY) / 4) * i;
+    const y = padTop + plotH - ((val - minY) / (maxY - minY)) * plotH;
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.beginPath();
+    ctx.moveTo(padLeft, y);
+    ctx.lineTo(padLeft + plotW, y);
+    ctx.stroke();
+
+    ctx.fillStyle = "#475569";
+    ctx.fillText(`${Math.round(val)} zł`, padLeft - 6, y + 4);
+  }
+
+  // Siatka pionowa i oś X (pokolenia)
+  ctx.textAlign = "center";
+  const liczbaTickowX = isMobile ? 4 : 6;
+  for (let i = 0; i <= liczbaTickowX; i++) {
+    const pok = Math.round((maxPok / liczbaTickowX) * i);
+    const x = padLeft + (pok / maxPok) * plotW;
+    ctx.strokeStyle = "#f1f5f9";
+    ctx.beginPath();
+    ctx.moveTo(x, padTop);
+    ctx.lineTo(x, padTop + plotH);
+    ctx.stroke();
+
+    ctx.fillStyle = "#475569";
+    ctx.fillText(`${pok}`, x, padTop + plotH + 16);
+  }
+
+  ctx.fillStyle = "#64748b";
+  ctx.font = "10px system-ui, sans-serif";
+  ctx.fillText("Numer pokolenia", padLeft + plotW / 2, padTop + plotH + 31);
+
+  // Osie główne
+  ctx.strokeStyle = "#94a3b8";
+  ctx.beginPath();
+  ctx.moveTo(padLeft, padTop);
+  ctx.lineTo(padLeft, padTop + plotH);
+  ctx.lineTo(padLeft + plotW, padTop + plotH);
+  ctx.stroke();
+
+  // Rysowanie krzywych
+  krzywe.forEach(k => {
+    const hist = k.dane.historia;
+    ctx.strokeStyle = k.kolor;
+    ctx.lineWidth = 2.2;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+
+    hist.forEach((koszt, idx) => {
+      const x = padLeft + (idx / maxPok) * plotW;
+      const y = padTop + plotH - ((koszt - minY) / (maxY - minY)) * plotH;
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  });
+
+  // Pionowe linie pomocnicze i punkty osiągnięcia optimum
+  krzywe.forEach(k => {
+    const optIdx = k.dane.pokolenieOptimum;
+    const optKoszt = k.dane.historia[optIdx];
+    const ox = padLeft + (optIdx / maxPok) * plotW;
+    const oy = padTop + plotH - ((optKoszt - minY) / (maxY - minY)) * plotH;
+
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = k.kolor;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(ox, oy);
+    ctx.lineTo(ox, padTop + plotH);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = k.kolor;
+    ctx.beginPath();
+    ctx.arc(ox, oy, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+  });
+}
+
 // ==========================================
 // 4. URUCHOMIENIE OPTYMALIZACJI Z ANIMACJĄ
 // ==========================================
@@ -1568,9 +1821,9 @@ document.getElementById("btn_uruchom").addEventListener("click", () => {
   const silnik = new SilnikOptymalizacji(odcinki, params, seed);
   const przepisowy = odcinki.map(o => o.limit);
 
-  let najBez = null;
-  let najZ = null;
-  let najRec = null;
+  let resBez = null;
+  let resZ = null;
+  let resRec = null;
   let statystyki = null;
 
   const czasCalkowityMs = 3200;
@@ -1593,7 +1846,7 @@ document.getElementById("btn_uruchom").addEventListener("click", () => {
       krok = 1;
       status.textContent = "Ewolucja: jazda bez aplikacji ostrzegającej...";
       setTimeout(() => {
-        wykonajKrokObliczen(() => { najBez = silnik.uruchomAlgorytm(false, false); });
+        wykonajKrokObliczen(() => { resBez = silnik.uruchomAlgorytm(false, false); });
         requestAnimationFrame(klatkaAnimacji);
       }, 15);
       return;
@@ -1603,7 +1856,7 @@ document.getElementById("btn_uruchom").addEventListener("click", () => {
       krok = 2;
       status.textContent = "Ewolucja: jazda z aplikacją ostrzegającą...";
       setTimeout(() => {
-        wykonajKrokObliczen(() => { najZ = silnik.uruchomAlgorytm(true, false); });
+        wykonajKrokObliczen(() => { resZ = silnik.uruchomAlgorytm(true, false); });
         requestAnimationFrame(klatkaAnimacji);
       }, 15);
       return;
@@ -1613,7 +1866,7 @@ document.getElementById("btn_uruchom").addEventListener("click", () => {
       krok = 3;
       status.textContent = "Optymalizacja dla warunków recydywy (x2)...";
       setTimeout(() => {
-        wykonajKrokObliczen(() => { najRec = silnik.uruchomAlgorytm(true, true); });
+        wykonajKrokObliczen(() => { resRec = silnik.uruchomAlgorytm(true, true); });
         requestAnimationFrame(klatkaAnimacji);
       }, 15);
       return;
@@ -1626,9 +1879,9 @@ document.getElementById("btn_uruchom").addEventListener("click", () => {
         wykonajKrokObliczen(() => {
           statystyki = {
             sPrzep: silnik.statystyka1000Tras(przepisowy, true, false),
-            sBez: silnik.statystyka1000Tras(najBez, false, false),
-            sZ: silnik.statystyka1000Tras(najZ, true, false),
-            sRec: silnik.statystyka1000Tras(najRec, true, true),
+            sBez: silnik.statystyka1000Tras(resBez.geny, false, false),
+            sZ: silnik.statystyka1000Tras(resZ.geny, true, false),
+            sRec: silnik.statystyka1000Tras(resRec.geny, true, true),
           };
         });
         requestAnimationFrame(klatkaAnimacji);
@@ -1645,14 +1898,20 @@ document.getElementById("btn_uruchom").addEventListener("click", () => {
       ostatniSilnik = silnik;
       ostatnieWyniki = {
         odcinki,
-        najBez,
-        najZ,
-        najRec,
+        najBez: resBez.geny,
+        najZ: resZ.geny,
+        najRec: resRec.geny,
+        zbieznosc: {
+          bez: resBez,
+          z: resZ,
+          rec: resRec
+        },
         ...statystyki
       };
 
       wypelnijTabele(ostatnieWyniki);
       rysujWykres();
+      rysujWykresZbieznosci();
       symulujJedenPrzejazd();
 
       btn.disabled = false;
@@ -1667,6 +1926,7 @@ document.getElementById("btn_uruchom").addEventListener("click", () => {
 document.getElementById("btn_jeden").addEventListener("click", symulujJedenPrzejazd);
 window.addEventListener("resize", () => {
   rysujWykres();
+  rysujWykresZbieznosci();
   ustawPozycjeAuta(aktualnyProcent);
 });
 
@@ -1674,6 +1934,7 @@ inicjalizujBanerRodo();
 inicjalizujSuwaki();
 ustawPozycjeAuta(0);
 rysujWykres();
+rysujWykresZbieznosci();
 </script>
 </body>
 </html>
